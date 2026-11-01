@@ -28,6 +28,7 @@ use crate::library::{Entry, Library, ScanDiff, SoundDefaults};
 use crate::loader::Player;
 use crate::mic::{self, MicControl, MicRequest};
 use crate::monitor::{MonitorControl, MonitorRequest, MonitorStatus};
+use crate::playlist::{Playlist, PlaylistStatus};
 use crate::remote::{qr_svg, FromPhone, RemoteServer, RemoteStatus};
 use crate::settings::{
     is_hex_color, is_web_url, CloseAction, CustomSite, SettingsStore, ThemeMode, MAX_CUSTOM_SITES,
@@ -78,6 +79,8 @@ pub struct AppState {
     pub audio_info: Arc<std::sync::Mutex<AudioInfo>>,
     /// 正在播放的音效。Playing sounds.
     pub playing: Arc<PlayingSet>,
+    /// 连续播放（顺序 / 随机）。Continuous play (in order / shuffled).
+    pub playlist: Arc<Playlist>,
     /// 持久化设置。Persisted settings.
     pub settings: Arc<SettingsStore>,
     /// 数据目录。Data directory.
@@ -220,6 +223,7 @@ pub fn router(state: AppState) -> Router {
                 .delete(delete_folder),
         )
         .route("/sounds", get(list_sounds))
+        .route("/sounds/order", post(reorder_sounds))
         .route(
             "/sounds/import",
             post(import_sound).layer(DefaultBodyLimit::max(MAX_IMPORT_BYTES)),
@@ -231,7 +235,10 @@ pub fn router(state: AppState) -> Router {
         .route("/sounds/:id/trigger", post(trigger_sound))
         .route("/sounds/:id/stop", post(stop_sound))
         .route("/sounds/:id/seek", post(seek_sound))
-        .route("/stop-all", post(stop_all));
+        .route("/stop-all", post(stop_all))
+        .route("/playlist", post(start_playlist))
+        .route("/playlist/next", post(next_playlist))
+        .route("/playlist/stop", post(stop_playlist));
     Router::new().nest("/api", api).with_state(state)
 }
 
@@ -529,6 +536,8 @@ struct LiveState {
     mic_connected: bool,
     /// 桌面 App 请求弹出「关闭窗口」询问。The desktop app wants the close prompt shown.
     close_prompt: bool,
+    /// 连续播放中（否则为 null）。The continuous-play run (null when none).
+    playlist: Option<PlaylistStatus>,
 }
 
 #[derive(Debug, Serialize)]
@@ -556,6 +565,7 @@ async fn get_live(
             && state
                 .close_prompt
                 .load(std::sync::atomic::Ordering::Relaxed),
+        playlist: state.playlist.status(),
     })
 }
 
@@ -1270,6 +1280,53 @@ async fn seek_sound(
 }
 
 async fn stop_all(State(state): State<AppState>) -> StatusCode {
+    state.playlist.stop();
     state.player.send(BoardCommand::StopAll);
+    StatusCode::OK
+}
+
+/// 调整卡片顺序：界面上可见卡片的新顺序。Reorder cards: the new order of the visible cards.
+#[derive(Debug, Deserialize)]
+struct OrderRequest {
+    ids: Vec<SoundId>,
+}
+
+async fn reorder_sounds(
+    State(state): State<AppState>,
+    Json(req): Json<OrderRequest>,
+) -> ApiResult<Json<LibraryView>> {
+    let lib = state.library.clone();
+    blocking(move || lib.reorder(&req.ids))
+        .await?
+        .map_err(bad_request)?;
+    Ok(Json(state.library_view()))
+}
+
+/// 连续播放：要播的音效（按卡片顺序）以及是否随机。
+/// Continuous play: the sounds to play (in card order) and whether to shuffle.
+#[derive(Debug, Deserialize)]
+struct PlaylistRequest {
+    ids: Vec<SoundId>,
+    #[serde(default)]
+    shuffle: bool,
+}
+
+async fn start_playlist(
+    State(state): State<AppState>,
+    Json(req): Json<PlaylistRequest>,
+) -> ApiResult<Json<PlaylistStatus>> {
+    state
+        .playlist
+        .start(req.ids, req.shuffle)
+        .map(Json)
+        .map_err(bad_request)
+}
+
+async fn next_playlist(State(state): State<AppState>) -> Json<Option<PlaylistStatus>> {
+    Json(state.playlist.next())
+}
+
+async fn stop_playlist(State(state): State<AppState>) -> StatusCode {
+    state.playlist.stop();
     StatusCode::OK
 }

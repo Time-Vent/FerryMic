@@ -97,6 +97,13 @@ Each sound is configured independently: play mode + gain (dB) + speed (varispeed
 change together). At most `MAX_INSTANCES = 32` instances play at once (preallocated); when full, the
 oldest one is replaced.
 
+**Continuous play** (`playlist.rs`): the UI sends the ids of the visible cards in the current folder to `POST /api/playlist`
+(optionally shuffled, Fisher–Yates). A small back-end thread checks `PlayingSet` every 30 ms: when the current sound **ends
+naturally** (last seen within 0.3 s of its end) the next starts; when it **vanishes midway** (stopped, cut off by an exclusive
+sound, stop all) the run ends — so no stop path needs special handling. Being in the back end, it keeps going in the tray or
+with only the phone. **Card order** is the `order` list (sound ids) in `.soundbridge.json`: a drag refills only the slots the
+visible cards held, in the new order, leaving other sounds alone; new files go last.
+
 ## 5. Mixing (SoundBoard::fill)
 
 - Each playing instance runs `VarispeedSource::fill` into a scratch buffer, which is added to the output with its gain.
@@ -456,6 +463,8 @@ FerryMic output ──▶ virtual output soundbridge_mix (module-null-sink, desc
 | POST | `/api/sounds/:id/trigger` · `/stop` | Trigger (loading first if needed) / stop |
 | POST | `/api/sounds/:id/seek` | Seek `{position: 0..1}` |
 | POST | `/api/stop-all` | Stop everything |
+| POST | `/api/sounds/order` | Card order `{ids}` |
+| POST | `/api/playlist` · `/next` · `/stop` | Continuous play `{ids, shuffle}` / next / stop; status in `playlist` of `/api/live` |
 
 ## 14. Data model (front-end JSON)
 

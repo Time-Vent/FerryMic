@@ -382,6 +382,7 @@ cmd_tx.send(BoardCommand::AddSound(Box::new(loaded)))?;
 | `i18n.rs` | 界面语言：`apply` / `is_en`，宏 `tr!` / `trf!` 按语言生成提示与错误 |
 | `hotkeys.rs` | 全局热键线程（Win32 消息循环 + 绑定请求），按下时调用 `Player::trigger`；统一管理两种绑定 |
 | `passthrough.rs` | 「不拦截」组合键：`Combo` 解析与匹配，Windows 底层键盘 / 鼠标钩子（只旁听、照样放行） |
+| `playlist.rs` | 连续播放：顺序 / 随机队列，轮询 `PlayingSet` 判断自然播完（下一个）还是被停止（结束） |
 | `virtual_mic.rs` | Linux 虚拟麦克风：`pactl` 创建 / 接管 / 卸载模块 |
 
 ### 启动顺序（`run`）

@@ -385,6 +385,7 @@ cmd_tx.send(BoardCommand::AddSound(Box::new(loaded)))?;
 | `i18n.rs` | UI language: `apply` / `is_en`, macros `tr!` / `trf!` produce messages and errors in the current language |
 | `hotkeys.rs` | global hotkey thread (Win32 message loop + bind requests); calls `Player::trigger` on key press; manages both kinds of bindings |
 | `passthrough.rs` | pass-through combos: `Combo` parsing and matching, Windows low-level keyboard / mouse hooks (observe only, always pass on) |
+| `playlist.rs` | continuous play: in-order / shuffled queue; polls `PlayingSet` to tell a natural end (next) from a stop (end) |
 | `virtual_mic.rs` | Linux virtual mic: create / take over / unload modules with `pactl` |
 
 ### Start-up order (`run`)

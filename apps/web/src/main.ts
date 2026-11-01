@@ -18,6 +18,7 @@ import {
   type MonitorStatus,
   type OutputInfo,
   type OutputItem,
+  type PlaylistStatus,
   type RemoteStatus,
   type Sound,
   type CustomSite,
@@ -394,6 +395,80 @@ function treeItem(path: string, name: string, depth: number, hasKids: boolean, c
   return item;
 }
 
+// ---- 拖动排序 Drag to reorder ----
+
+/** 正在拖的卡片，以及拖之前网格里的顺序。The pad being dragged and the grid order before it. */
+let dragPad: { pad: HTMLElement; before: number[] } | null = null;
+
+/** 网格里卡片当前的顺序（音效 id）。The current order of the pads in the grid (sound ids). */
+function padOrder(): number[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('#grid .pad')).map((p) => Number(p.dataset.id));
+}
+
+/** 在网格里拖动卡片：经过别的卡片时实时让位，松手后保存顺序。
+ *  Dragging pads in the grid: other pads make room live; the order is saved on drop. */
+function setupReorder(): void {
+  const grid = $('grid');
+  grid.addEventListener('dragover', (e) => {
+    if (!dragPad) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    const over = (e.target as Element).closest<HTMLElement>('.pad');
+    if (!over || over === dragPad.pad) return;
+    // 指针在卡片右半边就放到它后面，左半边放到前面。Right half = after it, left half = before.
+    const r = over.getBoundingClientRect();
+    const after = e.clientX > r.left + r.width / 2;
+    grid.insertBefore(dragPad.pad, after ? over.nextSibling : over);
+  });
+  grid.addEventListener('drop', async (e) => {
+    if (!dragPad) return;
+    e.preventDefault();
+    const ids = padOrder();
+    const changed = ids.join() !== dragPad.before.join();
+    dragPad = null;
+    if (!changed) return;
+    try {
+      applyLibrary(await api.reorder(ids));
+    } catch (err) {
+      toast(errorText(err), 'error');
+      renderGrid();
+    }
+  });
+}
+
+// ---- 连续播放 Continuous play ----
+
+let playlist: PlaylistStatus | null = null;
+
+/** 开始 / 停止连续播放：再点一次正在用的那种就停止。
+ *  Start / stop continuous play: clicking the active mode again stops it. */
+async function togglePlaylist(shuffle: boolean): Promise<void> {
+  try {
+    if (playlist && playlist.shuffle === shuffle) {
+      await api.stopPlaylist();
+      renderPlaylist(null);
+      return;
+    }
+    const ids = soundsInView().visible.filter((s) => !s.error).map((s) => s.id);
+    renderPlaylist(await api.startPlaylist(ids, shuffle));
+  } catch (e) {
+    toast(errorText(e), 'error');
+  }
+}
+
+/** 按连续播放状态刷新工具栏按钮。Refresh the toolbar buttons from the run status. */
+function renderPlaylist(p: PlaylistStatus | null): void {
+  playlist = p;
+  const order = $('play-all');
+  const shuffle = $('play-shuffle');
+  order.classList.toggle('on', !!p && !p.shuffle);
+  shuffle.classList.toggle('on', !!p && p.shuffle);
+  $('play-next').hidden = !p;
+  const progress = p ? `${p.index}/${p.total}` : '';
+  order.title = p && !p.shuffle ? t('顺序播放中 {progress}：点击停止', { progress }) : t('顺序播放当前文件夹');
+  shuffle.title = p?.shuffle ? t('随机播放中 {progress}：点击停止', { progress }) : t('随机播放当前文件夹');
+}
+
 /** 文件夹作为放置目标：拖入卡片 = 移动，拖入文件 = 导入到这里。
  *  A folder as a drop target: drop a pad = move it, drop files = import here. */
 function setupDropTarget(target: HTMLElement, folder: string): void {
@@ -502,14 +577,21 @@ function renderChips(): void {
 
 // ---- 音效网格 Sound grid ----
 
-function renderGrid(): void {
-  const grid = $('grid');
-  grid.innerHTML = '';
+/** 当前文件夹里的音效，以及其中符合搜索的（都按卡片顺序）。
+ *  Sounds in the current folder, and those matching the search (both in card order). */
+function soundsInView(): { inView: Sound[]; visible: Sound[] } {
   const q = query.trim().toLowerCase();
   const inView = library.sounds.filter((s) => inFolder(s, currentFolder));
   const visible = q
     ? inView.filter((s) => s.name.toLowerCase().includes(q) || s.file_name.toLowerCase().includes(q))
     : inView;
+  return { inView, visible };
+}
+
+function renderGrid(): void {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  const { inView, visible } = soundsInView();
   $('view-title').textContent = currentFolder ? folderName(currentFolder) : t('全部音效');
   $('view-title').title = currentFolder || library.root;
   $('sound-count').textContent = inView.length ? t('{n} 个音效', { n: inView.length }) : '';
@@ -613,8 +695,15 @@ function renderPad(s: Sound): HTMLElement {
     ev.dataTransfer?.setData(SOUND_MIME, String(s.id));
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
     pad.classList.add('dragging');
+    dragPad = { pad, before: padOrder() };
   });
-  pad.addEventListener('dragend', () => pad.classList.remove('dragging'));
+  pad.addEventListener('dragend', () => {
+    pad.classList.remove('dragging');
+    // 没有放在网格里（比如放到文件夹上或取消）：恢复原来的顺序。
+    // Not dropped on the grid (e.g. onto a folder, or cancelled): restore the old order.
+    if (dragPad && padOrder().join() !== dragPad.before.join()) renderGrid();
+    dragPad = null;
+  });
   return pad;
 }
 
@@ -2036,6 +2125,7 @@ function startPolling(): void {
       applyPlaying();
       $('mic-meter').style.width = `${levelPercent(s.mic_level)}%`;
       if (s.close_prompt) showClosePrompt();
+      if (JSON.stringify(s.playlist) !== JSON.stringify(playlist)) renderPlaylist(s.playlist);
     } catch {
       /* 后端暂时不可用：下次再试。Backend briefly unavailable: retry next tick. */
     }
@@ -2097,6 +2187,15 @@ $<HTMLInputElement>('search').addEventListener('input', (e) => {
   renderGrid();
 });
 $('stop-all').addEventListener('click', () => api.stopAll().catch((e) => toast(errorText(e), 'error')));
+$('play-all').addEventListener('click', () => togglePlaylist(false));
+$('play-shuffle').addEventListener('click', () => togglePlaylist(true));
+$('play-next').addEventListener('click', () =>
+  api
+    .nextPlaylist()
+    .then(renderPlaylist)
+    .catch((e) => toast(errorText(e), 'error')),
+);
+setupReorder();
 // 回到窗口时重新扫描（可能在资源管理器里改过文件）。Rescan on focus (files may have changed).
 // 预览窗口里下载完成后，App 通知这里重新扫描。The app asks for a rescan after a preview download.
 window.addEventListener('ferrymic:rescan', () => rescan(true));

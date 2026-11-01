@@ -93,6 +93,12 @@ Web API / 全局热键 ──Player──▶（未加载则经加载线程解码
 每个音效独立配置：播放方式 + 增益（dB）+ 倍速（varispeed，变速变调）。
 同时播放的实例上限 `MAX_INSTANCES = 32`（预分配），满了替换最早的实例。
 
+**连续播放**（`playlist.rs`）：界面把当前文件夹可见卡片的 id 发给 `POST /api/playlist`（可选随机，Fisher–Yates 洗牌）。
+后端一个小线程每 30 ms 看 `PlayingSet`：当前音效**自然播完**（最后看到的进度离结尾不到 0.3 秒）就放下一个；
+**中途消失**（被停止、被独占音效打断、全部停止）就结束——不用在每个停止入口单独处理。放在后端，最小化到托盘或只用手机时也能接着播。
+**卡片顺序**存在 `.soundbridge.json` 的 `order`（音效 id 列表）：拖动后只把可见那几张卡片原来占的位置按新顺序重新填，
+其它音效不动；新文件接在末尾。
+
 ## 5. 混音（SoundBoard::fill）
 
 - 遍历所有播放实例，每个实例 `VarispeedSource::fill` 到 scratch，按增益累加到输出。
@@ -424,6 +430,8 @@ FerryMic 输出 ──▶ 虚拟输出 soundbridge_mix（module-null-sink，描�
 | POST | `/api/sounds/:id/trigger` · `/stop` | 触发（未加载则先加载）/ 停止 |
 | POST | `/api/sounds/:id/seek` | 跳转 `{position: 0..1}` |
 | POST | `/api/stop-all` | 停止全部 |
+| POST | `/api/sounds/order` | 卡片顺序 `{ids}` |
+| POST | `/api/playlist` · `/next` · `/stop` | 连续播放 `{ids, shuffle}` / 下一个 / 停止；状态在 `/api/live` 的 `playlist` |
 
 ## 14. 数据模型（前端 JSON）
 

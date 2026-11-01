@@ -24,6 +24,7 @@ mod loader;
 mod mic;
 mod monitor;
 mod passthrough;
+mod playlist;
 mod remote;
 mod settings;
 mod virtual_mic;
@@ -307,6 +308,8 @@ pub async fn run(config: ServerConfig, on_ready: impl FnOnce(ServerInfo)) -> any
     let remote = Arc::new(remote::RemoteServer::new(token, port.saturating_add(1)));
     let close_prompt = Arc::new(AtomicBool::new(false));
 
+    let playlist =
+        playlist::Playlist::new(player.clone(), library.clone(), audio_rt.playing.clone());
     let state_settings = settings.clone();
     let state = AppState {
         player,
@@ -318,6 +321,7 @@ pub async fn run(config: ServerConfig, on_ready: impl FnOnce(ServerInfo)) -> any
         monitor,
         monitor_tx: audio_rt.monitor_tx.clone(),
         audio_info: audio_rt.info.clone(),
+        playlist,
         playing: audio_rt.playing.clone(),
         settings,
         data_dir,

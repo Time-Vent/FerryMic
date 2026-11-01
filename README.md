@@ -16,6 +16,7 @@
 - ✅ **卡片快捷控件**：循环 / 单次（双箭头图标）、独占 / 叠加（圆点 / 两个交叠的圆）、倍速都是点一下切换；音量点开竖向滑条
 - ✅ **新音效默认设置**：默认独占、单次、0 dB、1.0×，设置里可改，也可一键应用到所有现有音效
 - ✅ **进度条拖动**：播放中拖动卡片底部的进度条跳转
+- ✅ **连续播放与排序**：当前文件夹一键顺序 / 随机播放；拖动卡片调整顺序（保存在音效库里）
 - ✅ **全局快捷键**：按键录制设置，游戏全屏时也能触发
 - ✅ **不拦截组合键**（Windows）：如「对讲键 + 数字」，按下时 FerryMic 放音效、按键照样传给游戏（切武器照常），也支持鼠标侧键
 - ✅ **外观**：深色 / 浅色 / 跟随系统，主题色 7 种预设 + 自定义；App 图标颜色可跟随主题色
@@ -62,6 +63,8 @@
 powershell -ExecutionPolicy Bypass -File .\build-app.ps1
 ```
 
+或者直接双击 `build-app.cmd`（双击 `.ps1` 只会用记事本打开），结束后窗口会停住显示结果。
+
 产物在 `dist-app\FerryMic\`（`FerryMic.exe` + `WebView2Loader.dll`，两个文件放在一起），
 双击 `FerryMic.exe` 即可运行，整个文件夹可以复制到任何位置。
 
@@ -92,6 +95,7 @@ cargo run --release --bin soundbridge-server
    文件会保存进音效库文件夹。
 2. **整理**：左侧「新建文件夹」；文件夹右侧「⋯」可新建子文件夹、重命名、删除；把卡片拖到文件夹上即可移动。
 3. **播放**：点卡片播放；播放中拖动进度条跳转，鼠标移到圆形按钮上可停止；右上角「全部停止」。
+   搜索框右边的两个按钮把当前文件夹（含搜索结果）顺序 / 随机连着播，再点一下停止；拖动卡片可调整顺序。
 4. **调整**：卡片底部——
    - 双箭头图标：循环 / 单次（循环时再点一次卡片停止）；
    - 圆点 / 两个交叠的圆：独占 / 叠加（独占会打断其它正在播放的音效）；
@@ -243,6 +247,8 @@ apps/app（桌面 App，Tauri）              apps/server（浏览器版入口�
 | POST | `/api/sounds/:id/trigger` · `/stop` | 触发 / 停止 |
 | POST | `/api/sounds/:id/seek` | 跳转 `{position: 0..1}` |
 | POST | `/api/stop-all` | 停止全部 |
+| POST | `/api/sounds/order` | 卡片顺序 `{ids}`（可见卡片的新顺序） |
+| POST | `/api/playlist` · `/next` · `/stop` | 连续播放 `{ids, shuffle}` / 下一个 / 停止 |
 
 ## 环境要求（开发）
 
@@ -281,6 +287,7 @@ FerryMic/
 │   ├── web/             # 界面（Vite + TS，App / 浏览器 / 手机共用）
 │   └── desktop/         # CLI 演示壳
 ├── build-app.ps1        # Windows 一键构建
+├── build-app.cmd        # 双击运行 build-app.ps1
 ├── build-app.sh         # Linux 一键构建
 ├── docs/                # 架构 + 代码走读 + ADR（英文版在 docs/en/）
 └── tests/fixtures/audio/

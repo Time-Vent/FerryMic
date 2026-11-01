@@ -138,6 +138,10 @@ struct MetaFile {
     next_id: SoundId,
     /// 相对路径（`/` 分隔）→ 设置。Relative path (`/`-separated) → settings.
     sounds: BTreeMap<String, SoundMeta>,
+    /// 卡片顺序（音效 id，拖动卡片调整）。扫描时去掉已删除的、把新发现的按路径追加到末尾。
+    /// Card order (sound ids, rearranged by dragging cards). Scans drop removed ids and
+    /// append newly found ones in path order.
+    order: Vec<SoundId>,
 }
 
 /// 库里的一个音效。A sound in the library.
@@ -190,7 +194,7 @@ pub struct SoundRuntime {
 struct State {
     root: PathBuf,
     meta: MetaFile,
-    /// 按相对路径排序。Sorted by relative path.
+    /// 按卡片顺序排列（`MetaFile::order`）。In card order (`MetaFile::order`).
     entries: Vec<Entry>,
     folders: BTreeSet<String>,
     /// 新发现的音效文件用的初始设置。Initial settings for newly found sound files.
@@ -283,6 +287,35 @@ impl Library {
         }
         save_meta(&s.root, &s.meta);
         Some(updated)
+    }
+
+    /// 调整卡片顺序：`ids` 是界面上可见卡片的新顺序（可以只是一部分，如某个文件夹或搜索结果）。
+    /// 这些音效原来占的位置不变，只是按新顺序重新填进去，其余音效不受影响。
+    /// Reorder cards: `ids` is the new order of the cards visible in the UI (may be a
+    /// subset, e.g. one folder or a search result). The slots those sounds held stay
+    /// where they are and are refilled in the new order; other sounds are untouched.
+    pub fn reorder(&self, ids: &[SoundId]) -> LibResult<()> {
+        let mut s = self.state.lock().unwrap();
+        let mut slots = Vec::with_capacity(ids.len());
+        for id in ids {
+            let slot = s
+                .meta
+                .order
+                .iter()
+                .position(|x| x == id)
+                .ok_or_else(|| tr!("音效不存在", "Sound not found").to_string())?;
+            slots.push(slot);
+        }
+        slots.sort_unstable();
+        if slots.windows(2).any(|w| w[0] == w[1]) {
+            return Err(tr!("顺序里有重复的音效", "The order lists a sound twice").into());
+        }
+        for (slot, id) in slots.into_iter().zip(ids) {
+            s.meta.order[slot] = *id;
+        }
+        apply_order(&mut s);
+        save_meta(&s.root, &s.meta);
+        Ok(())
     }
 
     /// 新建文件夹，返回清理后的相对路径。Create a folder; returns the cleaned relative path.
@@ -542,8 +575,32 @@ fn scan(s: &mut State) -> ScanDiff {
     s.meta.sounds = metas;
     s.entries = entries;
     s.folders = folders;
+    // 顺序：保留还在的，新音效按路径接在后面。Order: keep existing ids, append new ones by path.
+    let mut seen = HashSet::new();
+    s.meta
+        .order
+        .retain(|id| new_ids.contains(id) && seen.insert(*id));
+    for e in &s.entries {
+        if seen.insert(e.meta.id) {
+            s.meta.order.push(e.meta.id);
+        }
+    }
+    apply_order(s);
     save_meta(&s.root, &s.meta);
     diff
+}
+
+/// 按 `order` 重排条目。Sort the entries by `order`.
+fn apply_order(s: &mut State) {
+    let rank: HashMap<SoundId, usize> = s
+        .meta
+        .order
+        .iter()
+        .enumerate()
+        .map(|(i, id)| (*id, i))
+        .collect();
+    s.entries
+        .sort_by_key(|e| rank.get(&e.meta.id).copied().unwrap_or(usize::MAX));
 }
 
 /// 递归收集音频文件与文件夹（跳过以 `.` 开头的项）。Recursively collect audio files and
@@ -852,6 +909,46 @@ mod tests {
     fn touch(path: &Path) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, b"x").unwrap();
+    }
+
+    #[test]
+    fn reorder_keeps_other_slots_and_survives_rescan() {
+        let root = temp("sb-lib-order");
+        for f in ["a.wav", "b.wav", "x/c.wav", "x/d.wav"] {
+            touch(&root.join(f));
+        }
+        let lib = Library::open(root.clone());
+        let names = |lib: &Library| -> Vec<String> {
+            lib.entries().iter().map(|e| e.name().to_string()).collect()
+        };
+        let id = |lib: &Library, n: &str| {
+            lib.entries()
+                .iter()
+                .find(|e| e.name() == n)
+                .unwrap()
+                .meta
+                .id
+        };
+        assert_eq!(names(&lib), ["a", "b", "c", "d"]);
+
+        // 只重排文件夹 x 里的两个：其余位置不动。Reorder only folder x: other slots stay.
+        lib.reorder(&[id(&lib, "d"), id(&lib, "c")]).unwrap();
+        assert_eq!(names(&lib), ["a", "b", "d", "c"]);
+        // 全部视图里把 c 拖到最前。Drag c to the front in the "all" view.
+        let all = [id(&lib, "c"), id(&lib, "a"), id(&lib, "b"), id(&lib, "d")];
+        lib.reorder(&all).unwrap();
+        assert_eq!(names(&lib), ["c", "a", "b", "d"]);
+        // 重复或未知的 id 被拒绝。Duplicate or unknown ids are refused.
+        assert!(lib.reorder(&[all[0], all[0]]).is_err());
+        assert!(lib.reorder(&[9999]).is_err());
+
+        // 新文件接在末尾，删除的移出顺序；重新打开后顺序还在。
+        // New files go last, removed ones leave; the order survives reopening.
+        touch(&root.join("0-new.wav"));
+        std::fs::remove_file(root.join("a.wav")).unwrap();
+        lib.rescan();
+        assert_eq!(names(&lib), ["c", "b", "d", "0-new"]);
+        assert_eq!(names(&Library::open(root)), ["c", "b", "d", "0-new"]);
     }
 
     #[test]

@@ -56,6 +56,11 @@ export const icons = {
   palette: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.6-.9 1.2-1.8-.5-1.1.2-2.2 1.4-2.2h2.1a3.3 3.3 0 0 0 3.3-3.3C20 7.2 16.4 3.5 12 3.5z"/><circle cx="7.8" cy="11" r="1.1" fill="currentColor"/><circle cx="10.5" cy="7.6" r="1.1" fill="currentColor"/><circle cx="14.8" cy="7.9" r="1.1" fill="currentColor"/>'),
   help: svg('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 16.8h.01"/>'),
   monitor: svg('<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>'),
+  // 顺序播放（列表 + 播放三角）、随机播放（交叉箭头）、下一个。
+  // Play in order (list + play triangle), shuffle (crossing arrows), next.
+  playAll: svg('<path d="M4 6.5h11M4 12h11M4 17.5h6"/><path d="M14.5 14.5v6l5-3z" fill="currentColor"/>'),
+  shuffle: svg('<path d="M3.5 7h3.2c1.6 0 3 .8 3.9 2.1l2.8 4.3c.9 1.3 2.3 2.1 3.9 2.1h2.2"/><path d="M3.5 15.5h3.2c1.6 0 3-.8 3.9-2.1M13.4 9.1c.9-1.3 2.3-2.1 3.9-2.1h2.2"/><path d="M17.5 4.5 20 7l-2.5 2.5M17.5 13 20 15.5l-2.5 2.5"/>'),
+  skipNext: svg('<path d="M6 6.5v11l8-5.5z" fill="currentColor"/><path d="M17.5 6.5v11"/>'),
   // 循环（小圈双箭头）与单次（中间带 1）。Repeat (two arrows in a loop) and once (with a 1).
   repeat: svg('<path d="M17 3.5 19.5 6 17 8.5"/><path d="M4.5 11.5V10a4 4 0 0 1 4-4h11"/><path d="M7 20.5 4.5 18 7 15.5"/><path d="M19.5 12.5V14a4 4 0 0 1-4 4h-11"/>'),
   repeatOnce: svg('<path d="M17 3.5 19.5 6 17 8.5"/><path d="M4.5 11.5V10a4 4 0 0 1 4-4h11"/><path d="M7 20.5 4.5 18 7 15.5"/><path d="M19.5 12.5V14a4 4 0 0 1-4 4h-11"/><path d="M11 10.5l1.3-.8V14.5" stroke-width="1.6"/>'),

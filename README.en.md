@@ -15,6 +15,7 @@ microphone, so the people on the other end hear both your voice and the effects.
 - ✅ **Library = a folder on disk**: any location, subfolders are categories (nested); files you put there in the file manager show up after a rescan
 - ✅ **Organise sounds**: create / rename / delete folders, drag a card onto a folder to move it; deleted files go to the recycle bin
 - ✅ **Card quick controls**: loop / once (double-arrow icon), exclusive / overlap (dot / two overlapping circles) and speed all toggle with a click; volume opens a vertical slider
+- ✅ **Continuous play and ordering**: play the current folder in order or shuffled with one click; drag cards to reorder (saved in the library)
 - ✅ **Defaults for new sounds**: exclusive, play once, 0 dB, 1.0× by default; editable in Settings, and can be applied to all existing sounds in one click
 - ✅ **Seek bar**: drag the bar at the bottom of a playing card to jump
 - ✅ **Global hotkeys**: record a key combo; works while other programs are full-screen
@@ -63,6 +64,8 @@ Every push to `main` and every PR runs `.github/workflows/ci.yml`: formatting, c
 powershell -ExecutionPolicy Bypass -File .\build-app.ps1
 ```
 
+Or just double-click `build-app.cmd` (double-clicking a `.ps1` only opens it in Notepad); the window stays open at the end to show the result.
+
 The output is in `dist-app\FerryMic\` (`FerryMic.exe` + `WebView2Loader.dll`, keep them together).
 Double-click `FerryMic.exe` to run; the whole folder can be copied anywhere.
 
@@ -93,6 +96,8 @@ cargo run --release --bin soundbridge-server
    Files are saved into the library folder.
 2. **Organise**: "New folder" on the left; the "⋯" next to a folder creates subfolders, renames or deletes; drag a card onto a folder to move it.
 3. **Play**: click a card; while it plays, drag the seek bar to jump, hover the round button to stop; "Stop all" is at the top right.
+   The two buttons next to the search box play the current folder (or search results) in order / shuffled — click again to stop;
+   drag cards to change their order.
 4. **Adjust**: at the bottom of each card —
    - double-arrow icon: loop / once (click a looping card again to stop it);
    - dot / two overlapping circles: exclusive / overlap (exclusive stops other playing sounds);
@@ -247,6 +252,8 @@ See [Soundboard architecture](docs/en/soundboard-architecture.md).
 | POST | `/api/sounds/:id/trigger` · `/stop` | Trigger / stop |
 | POST | `/api/sounds/:id/seek` | Seek `{position: 0..1}` |
 | POST | `/api/stop-all` | Stop everything |
+| POST | `/api/sounds/order` | Card order `{ids}` (new order of the visible cards) |
+| POST | `/api/playlist` · `/next` · `/stop` | Continuous play `{ids, shuffle}` / next / stop |
 
 ## Development requirements
 
@@ -285,6 +292,7 @@ FerryMic/
 │   ├── web/             # UI (Vite + TS, shared by app / browser / phone)
 │   └── desktop/         # CLI demo shell
 ├── build-app.ps1        # one-step Windows build
+├── build-app.cmd        # double-click to run build-app.ps1
 ├── build-app.sh         # one-step Linux build
 ├── docs/                # architecture + code walkthrough + ADRs (Chinese; English in docs/en/)
 └── tests/fixtures/audio/

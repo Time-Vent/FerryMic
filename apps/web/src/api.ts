@@ -49,12 +49,23 @@ export interface MicStatus {
   level: number;
 }
 
+/** 连续播放状态。Continuous-play status. */
+export interface PlaylistStatus {
+  shuffle: boolean;
+  /** 第几个（从 1 开始）。Position (1-based). */
+  index: number;
+  total: number;
+  current: number;
+}
+
 export interface LiveState {
   playing: { id: number; progress: number }[];
   mic_level: number;
   mic_connected: boolean;
   /** 桌面 App 请求弹出「关闭窗口」询问。The desktop app wants the close prompt. */
   close_prompt: boolean;
+  /** 连续播放中（否则为 null）。The continuous-play run, or null. */
+  playlist: PlaylistStatus | null;
 }
 
 export interface InputItem {
@@ -236,4 +247,10 @@ export const api = {
   stop: (id: number) => request<void>(`/api/sounds/${id}/stop`, { method: 'POST' }),
   seek: (id: number, position: number) => json<void>(`/api/sounds/${id}/seek`, 'POST', { position }),
   stopAll: () => request<void>('/api/stop-all', { method: 'POST' }),
+  /** 保存卡片顺序（可见卡片的新顺序）。Save the card order (new order of the visible cards). */
+  reorder: (ids: number[]) => json<Library>('/api/sounds/order', 'POST', { ids }),
+  startPlaylist: (ids: number[], shuffle: boolean) =>
+    json<PlaylistStatus>('/api/playlist', 'POST', { ids, shuffle }),
+  nextPlaylist: () => request<PlaylistStatus | null>('/api/playlist/next', { method: 'POST' }),
+  stopPlaylist: () => request<void>('/api/playlist/stop', { method: 'POST' }),
 };

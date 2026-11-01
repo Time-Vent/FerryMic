@@ -14,8 +14,8 @@
         if (t && t.vars) for (const k in t.vars) document.documentElement.style.setProperty(k, t.vars[k]);
       } catch (e) {}
     </script>
-    <script type="module" crossorigin src="/assets/index-CjbOzGR4.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-B1QnYptP.css">
+    <script type="module" crossorigin src="/assets/index-e1hnrOnN.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CakLW_Ns.css">
   </head>
   <body>
     <!-- 应用外框：导航栏 + 文件夹栏 + 主区域。App shell: rail + folder sidebar + main. -->
@@ -58,6 +58,13 @@
             <input id="search" type="search" placeholder="搜索音效" autocomplete="off" />
           </label>
           <div class="toolbar-actions">
+            <!-- 连续播放当前文件夹：顺序 / 随机；播放中多一个「下一个」。
+                 Play the current folder continuously: in order / shuffled; "next" while running. -->
+            <div class="play-group" role="group" aria-label="连续播放">
+              <button id="play-all" class="icon-btn" data-icon="playAll" title="顺序播放当前文件夹" aria-label="顺序播放"></button>
+              <button id="play-shuffle" class="icon-btn" data-icon="shuffle" title="随机播放当前文件夹" aria-label="随机播放"></button>
+              <button id="play-next" class="icon-btn" data-icon="skipNext" title="下一个" aria-label="下一个" hidden></button>
+            </div>
             <button id="stop-all" class="btn ghost" title="停止所有正在播放的音效">
               <span data-icon="stopAll"></span><span class="btn-label">全部停止</span>
             </button>

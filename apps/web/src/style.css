@@ -457,6 +457,35 @@ code {
   gap: 8px;
 }
 
+/* 连续播放按钮组：和「全部停止」一样的描边底，正在用的那种亮起。
+   Continuous-play group: same outlined base as "stop all"; the active mode lights up. */
+.play-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 2px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.play-group .icon-btn {
+  width: 32px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.play-group .icon-btn:hover {
+  color: var(--text);
+}
+
+.play-group .icon-btn.on {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 /* ---- 按钮 Buttons ---- */
 .btn {
   display: inline-flex;
