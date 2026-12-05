@@ -6,13 +6,17 @@
 //! 1. 单实例检查：已在运行则把旧窗口提到前台后退出（避免两份音频输出）。
 //!    Single-instance check: if already running, focus that window and exit (avoids
 //!    two audio outputs).
-//! 2. 在专用线程上跑 tokio 运行时 + `soundbridge_server::run`（音频、热键、HTTP API）。
+//! 2. 先亮出启动画面（`loading/splash.html`）：跟随系统深浅色，字母 i 的点跳一下。
+//!    Show the splash first (`loading/splash.html`): it follows the system light/dark theme
+//!    and the dot of the "i" hops once.
+//! 3. 在专用线程上跑 tokio 运行时 + `soundbridge_server::run`（音频、热键、HTTP API）。
 //!    Run a tokio runtime + `soundbridge_server::run` (audio, hotkeys, HTTP API) on a
 //!    dedicated thread.
-//! 3. 服务就绪后，用原生窗口打开 `http://127.0.0.1:<端口>`，界面与浏览器版完全相同；
-//!    同时创建托盘图标。
-//!    Once ready, open `http://127.0.0.1:<port>` in a native window (same UI as the
-//!    browser version) and create the tray icon.
+//! 4. 服务就绪后，用原生窗口打开 `http://127.0.0.1:<端口>`（先隐藏），界面与浏览器版完全
+//!    相同；启动画面的动画播完后把它亮出来、关掉启动画面，同时创建托盘图标。
+//!    Once ready, open `http://127.0.0.1:<port>` in a native window (hidden at first), same
+//!    UI as the browser version; when the splash animation is over the window is revealed,
+//!    the splash closes and the tray icon is created.
 //!
 //! 关闭窗口：按设置最小化到托盘 / 退出 / 询问。「询问」由界面里的对话框完成：外壳请服务
 //! 端打开询问标记，界面轮询到后弹框，选好后经 HTTP 回调 [`WindowAction`]。
@@ -28,7 +32,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::sync::mpsc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use soundbridge_server::{
@@ -37,13 +41,18 @@ use soundbridge_server::{
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::webview::DownloadEvent;
+use tauri::webview::{Color, DownloadEvent};
 use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent,
 };
 
 /// 主窗口标签。Main window label.
 const MAIN: &str = "main";
+/// 启动画面动画播完后跳转的保留地址（`.invalid` 永不解析，导航会被外壳拦下）。
+/// Reserved host the splash navigates to once its animation is over (`.invalid` never
+/// resolves, and the shell intercepts the navigation).
+const SPLASH_DONE_HOST: &str = "ferrymic-splash-done.invalid";
 /// 托盘图标 id。Tray icon id.
 const TRAY: &str = "tray";
 /// 音效资源预览窗口标签。Sound-site preview window label.
@@ -64,6 +73,8 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app);
         }))
+        // 启动画面与主窗口的交接状态。Handover state between the splash and the main window.
+        .manage(Startup::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let hooks = Hooks {
@@ -103,44 +114,52 @@ fn main() {
                 })),
             };
 
-            let url = match start_server(hooks) {
-                Ok(info) => {
-                    app.manage(info.control.clone());
-                    WebviewUrl::External(info.local_url.parse()?)
-                }
-                Err(e) => {
-                    log::error!("服务启动失败 service failed to start: {e}");
-                    // 显示内置的错误页。Show the bundled error page.
-                    let msg: String = e
-                        .bytes()
-                        .map(|b| match b {
-                            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => {
-                                (b as char).to_string()
-                            }
-                            _ => format!("%{b:02X}"),
-                        })
-                        .collect();
-                    WebviewUrl::App(format!("index.html?error={msg}").into())
-                }
-            };
-            WebviewWindowBuilder::new(app, MAIN, url)
-                .title("FerryMic")
-                .inner_size(1080.0, 700.0)
-                .min_inner_size(760.0, 520.0)
-                .center()
-                // 与界面背景同色，避免启动时白屏闪烁。Match the UI background to avoid a
-                // white flash on start.
-                .background_color(tauri::webview::Color(13, 14, 18, 255))
-                // 关闭 Tauri 的文件拖放拦截，让网页自己处理拖入导入。
-                // Disable Tauri's file-drop interception so the page handles drag-in import.
-                .disable_drag_drop_handler()
-                .build()?;
+            // 1. 主窗口直接打开在启动画面上，托盘一起建好。The main window opens on the
+            //    splash page; the tray icon is created alongside it.
+            build_window(&handle)?;
+            build_tray(&handle)?;
 
-            build_tray(app.handle())?;
-            if let Some(control) = app.try_state::<Control>() {
-                let s = control.settings();
-                apply_icon(app.handle(), &s.accent, s.tint_app_icon);
-            }
+            // 2. 服务在后台起，就绪后记下界面地址；启动画面的动画播完才换页。
+            //    Start the service on a thread and remember the UI address once it is up; the
+            //    page is swapped when the splash animation is over.
+            let service = handle.clone();
+            std::thread::spawn(move || {
+                let info = start_server(hooks);
+                let h = service;
+                let main_thread = h.clone();
+                let _ = h.run_on_main_thread(move || {
+                    let target = match info {
+                        Ok(info) => {
+                            main_thread.manage(info.control.clone());
+                            let s = info.control.settings();
+                            apply_icon(&main_thread, &s.accent, s.tint_app_icon);
+                            apply_tray_menu(&main_thread);
+                            match info.local_url.parse() {
+                                Ok(url) => Target::Ui(url),
+                                Err(e) => {
+                                    log::error!("服务地址无效 bad service url: {e}");
+                                    Target::Error(e.to_string())
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            log::error!("服务启动失败 service failed to start: {e}");
+                            Target::Error(e)
+                        }
+                    };
+                    advance(&main_thread, Stage::Server(target));
+                });
+            });
+
+            // 3. 保险：动画没播完也最多等 6 秒，别把启动画面卡在那儿。
+            //    Safety net: wait at most 6 s for the animation, so the splash can't get stuck.
+            let guard = handle.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(6));
+                let h = guard;
+                let main_thread = h.clone();
+                let _ = h.run_on_main_thread(move || advance(&main_thread, Stage::Anim));
+            });
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -193,6 +212,133 @@ fn hide_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MAIN) {
         let _ = w.hide();
     }
+}
+
+/// 启动阶段的两件事。The two start-up events.
+enum Stage {
+    /// 服务就绪，主界面可以换上了。The service is ready; the UI can be swapped in.
+    Server(Target),
+    /// 启动画面的动画播完了。The splash animation is over.
+    Anim,
+}
+
+/// 启动画面的动画播完后要换成什么。What replaces the splash once its animation is over.
+enum Target {
+    /// 主界面地址。The UI address.
+    Ui(Url),
+    /// 启动失败：换成内置错误页，带上原因。Start-up failed: swap in the bundled error page
+    /// carrying the reason.
+    Error(String),
+}
+
+/// 「服务就绪」与「动画播完」的交接状态。Handover state for "service ready" + "animation done".
+#[derive(Default)]
+struct Startup(Mutex<StartupInner>);
+
+#[derive(Default)]
+struct StartupInner {
+    /// 服务的结果；还没起来时为空。The service result; empty until it is up.
+    target: Option<Target>,
+    /// 动画是否播完。Whether the animation has played.
+    anim_done: bool,
+}
+
+/// 两件事都到齐了才把启动画面换成界面。必须在主线程调用（换页要主线程）。
+/// Swap the splash for the UI only once both events have arrived. Must run on the main thread.
+fn advance(app: &AppHandle, stage: Stage) {
+    let Some(startup) = app.try_state::<Startup>() else {
+        return;
+    };
+    let target = {
+        let Ok(mut state) = startup.0.lock() else {
+            return; // 锁中毒：换不了页，至少别崩。Poisoned: skip the swap instead of panicking.
+        };
+        match stage {
+            Stage::Server(target) => state.target = Some(target),
+            Stage::Anim => state.anim_done = true,
+        }
+        if !state.anim_done {
+            return; // 动画还没播完。The animation hasn't finished yet.
+        }
+        // 两件事都到齐了才取出来。Only take it once both events are in.
+        state.target.take()
+    };
+    let Some(target) = target else {
+        return; // 服务还没起来。The service is not up yet.
+    };
+    let Some(main) = app.get_webview_window(MAIN) else {
+        return;
+    };
+    match target {
+        Target::Ui(url) => {
+            if let Err(e) = main.navigate(url) {
+                log::error!("无法切换到主界面 can't switch to the UI: {e}");
+            }
+        }
+        // 用相对地址跳：资源协议自己会解析，不用拼 tauri:// 这种平台相关的地址。
+        // Navigate by a relative address: the asset protocol resolves it, so no platform
+        // specific tauri:// URL has to be built here.
+        Target::Error(msg) => {
+            let _ = main.eval(format!(
+                "location.replace(\"index.html?error={}\")",
+                error_query(&msg)
+            ));
+        }
+    }
+}
+
+/// 建主窗口：直接打开在启动画面上，服务就绪且动画播完后换成界面。
+/// Build the main window: it opens on the splash page and is swapped to the UI once the
+/// service is ready and the animation is over.
+fn build_window(app: &AppHandle) -> tauri::Result<()> {
+    // 和界面同色（apps/web/src/style.css 的 --bg），第一帧就不会闪别的颜色。
+    // Same colour the UI uses (--bg in apps/web/src/style.css) so the first frame is already
+    // the right one.
+    let dark = Color(13, 14, 18, 255);
+    let light = Color(244, 245, 248, 255);
+    let handle = app.clone();
+    let window = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("splash.html".into()))
+        .title("FerryMic")
+        .inner_size(1080.0, 700.0)
+        .min_inner_size(760.0, 520.0)
+        .center()
+        .background_color(dark)
+        // 关闭 Tauri 的文件拖放拦截，让网页自己处理拖入导入。
+        // Disable Tauri's file-drop interception so the page handles drag-in import.
+        .disable_drag_drop_handler()
+        .on_navigation(move |url| {
+            // 动画播完时页面跳到保留地址：拦下它，记下「动画结束」。
+            // The page navigates to a reserved host when its animation is over: intercept it
+            // and record "animation done". Everything else (the UI, the error page) passes.
+            if url.host_str() != Some(SPLASH_DONE_HOST) {
+                return true;
+            }
+            // 换页不在网页事件里做。The swap is kept out of the webview event.
+            let h = handle.clone();
+            std::thread::spawn(move || {
+                let main_thread = h.clone();
+                let _ = h.run_on_main_thread(move || advance(&main_thread, Stage::Anim));
+            });
+            false
+        })
+        .build()?;
+
+    // 窗口底色换成系统对应的那个色，深色 / 浅色系统上都不会闪一帧。
+    // Switch the base colour to the system's, so neither a dark nor a light system flashes.
+    let dark_theme = matches!(window.theme(), Ok(tauri::Theme::Dark));
+    let _ = window.set_background_color(Some(if dark_theme { dark } else { light }));
+    Ok(())
+}
+
+/// 把错误信息转成查询参数里安全的字符。Turn the message into characters safe for a query
+/// string.
+fn error_query(msg: &str) -> String {
+    msg.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 /// 创建托盘图标：单击打开窗口，菜单里有「打开」「退出」。

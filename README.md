@@ -8,6 +8,7 @@
 ## 功能
 
 - ✅ **桌面 App**：独立窗口（Tauri + 系统 WebView），Windows 版约 9 MB，无需浏览器
+- ✅ **启动画面**：打开窗口先在中间显示 logo（跟随系统深色 / 浅色，透明底直接贴在窗口上），字母 i 上的点跳一下，然后进入界面
 - ✅ **麦克风 + 音效混合**：自动识别硬件麦克风；音量、静音、电平表；运行中切换设备，断开自动重连
 - ✅ **输出音频线路可切换**：设置里选虚拟音频线，不用重启；底部直接提示其他软件里该选哪个麦克风
 - ✅ **试听**：音效同时在耳机 / 扬声器里播放，自己也能听到（不含自己的声音，可单独调音量）
@@ -39,12 +40,14 @@
 | Windows | `FerryMic_x.y.z_x64-setup.exe` | 安装包：自动安装 WebView2、创建快捷方式，可在「设置 → 应用」卸载 |
 | Windows | `FerryMic_x.y.z_windows_x64.zip` | 绿色版：解压后双击 `FerryMic.exe` |
 | Ubuntu / Debian / Mint | `FerryMic_x.y.z_amd64.deb` | `sudo apt install ./FerryMic_x.y.z_amd64.deb`，依赖自动安装 |
-| 其它 Linux | `FerryMic_x.y.z_amd64.AppImage` | `chmod +x` 后直接运行 |
+| Fedora / openSUSE / RHEL | `FerryMic_x.y.z_amd64.rpm` | `sudo dnf install ./FerryMic_x.y.z_amd64.rpm`（openSUSE 用 `sudo zypper in ./…rpm`），依赖自动安装 |
+| 其它 Linux | `FerryMic_x.y.z_amd64.AppImage` | `chmod +x` 后直接运行，不需要安装 |
 
 - Windows 需要另外安装虚拟音频线（如 [VB-Cable](https://vb-audio.com/Cable/)）；Linux 会自动创建虚拟麦克风。
 - 程序没有代码签名，Windows 首次运行时 SmartScreen 可能提示「已保护你的电脑」，点「更多信息 → 仍要运行」。
 - Linux 的全局快捷键需要 X11 会话（Wayland 下请用界面或手机遥控触发）。
 - 设置与默认音效库保存在用户数据目录（见下文「数据目录」），升级或换位置都不会丢。
+- 附件的实际文件名可能带平台前缀（如 `..._windows_x64_setup.exe`、`..._linux_amd64.deb`），以 Release 页面上的为准。
 
 ### 发布新版本（维护者）
 
@@ -54,6 +57,30 @@
    上传到一个**草稿** Release；检查无误后在 GitHub 上点「Publish」。
 
 每次推送到 `main` 或提交 PR，`.github/workflows/ci.yml` 会在 Windows 与 Linux 上跑格式检查、clippy 和测试。
+
+## 更新日志
+
+### v0.1.1
+
+- ✨ **启动画面**：打开窗口先显示 FerryMic 的 logo，居中、跟随系统深色 / 浅色；字母 i 上的点跳两下
+  （约 1.5 秒）后换成应用界面。logo 图是透明背景，直接落在窗口底色上，底色和界面用的是同一个色值，
+  换页时看不到接缝，也不会先闪一下白屏或黑屏。
+- 🐛 底部栏右侧的「其他软件的麦克风选」恢复成「图标 + 小字 + 设备名」的两行显示（之前只剩一个图标，
+  看不到选的是哪条麦克风）；输出到扬声器时的警告配色也一并恢复。
+- 💄 设置里「新音效的默认设置」的音量 / 倍速滑条，左右两端改成圆角。
+- 📦 Windows 安装包（Inno Setup）：固定装进当前用户的 `%LOCALAPPDATA%\Programs\FerryMic`，打开直接停在
+  「选择目标位置」（没有欢迎页、没有语言选择页，语言在软件里选），系统缺少 WebView2 时静默补装。
+- 🐧 Linux 新增 **`.rpm`** 包（Fedora / openSUSE / RHEL），和 `.deb`、`.AppImage` 一起三种格式都有；
+  `apps/app/tauri.conf.json` 与 `.github/workflows/release.yml` 也一并产出 rpm。
+- 🔧 版本号 0.1.1；Windows 仍是单个 exe（不依赖 WebView2Loader.dll / VC 运行库）。
+
+v0.1.1 的构建产物（均为 x86_64）：
+`FerryMic_0.1.1_windows_x64_setup.exe`、`FerryMic_0.1.1_windows_x64_portable.zip`、
+`FerryMic_0.1.1_linux_amd64.deb`、`FerryMic_0.1.1_linux_amd64.rpm`、`FerryMic_0.1.1_linux_amd64.AppImage`。
+
+### v0.1.0
+
+首个发布版本：麦克风 + 音效混合、音效库、连续播放、全局快捷键、手机遥控、浏览器版等。
 
 ## 快速开始（从源码构建）
 

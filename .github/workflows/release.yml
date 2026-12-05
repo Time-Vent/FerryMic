@@ -1,10 +1,11 @@
 # 打版本标签（如 v0.1.0）时构建发布包并上传到 GitHub Releases（草稿，确认后手动发布）：
 # - Windows：安装包 FerryMic_x.y.z_x64-setup.exe + 绿色版 FerryMic_x.y.z_windows_x64.zip
-# - Linux：FerryMic_x.y.z_amd64.deb（Ubuntu / Debian）+ FerryMic_x.y.z_amd64.AppImage（其它发行版）
+# - Linux：FerryMic_x.y.z_amd64.deb（Ubuntu / Debian）、FerryMic_x.y.z_amd64.rpm（Fedora / openSUSE / RHEL）
+#          + FerryMic_x.y.z_amd64.AppImage（其它发行版）
 # On a version tag (e.g. v0.1.0), build the release packages and upload them to a draft
 # GitHub Release (publish it manually after checking):
 # - Windows: installer + portable zip
-# - Linux: .deb (Ubuntu / Debian) + .AppImage (other distros)
+# - Linux: .deb (Ubuntu / Debian), .rpm (Fedora / openSUSE / RHEL) + .AppImage (other distros)
 name: Release
 
 on:
@@ -26,7 +27,7 @@ jobs:
           # 在较老的 Ubuntu 上构建，新系统也能运行（glibc 向后兼容）。
           # Build on an older Ubuntu so newer systems can run it too (glibc is backward compatible).
           - os: ubuntu-22.04
-            bundles: deb,appimage
+            bundles: deb,rpm,appimage
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -77,4 +78,5 @@ jobs:
             target/release/bundle/nsis/*.exe
             target/release/bundle/*.zip
             target/release/bundle/deb/*.deb
+            target/release/bundle/rpm/*.rpm
             target/release/bundle/appimage/*.AppImage

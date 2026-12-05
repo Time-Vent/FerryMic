@@ -9,6 +9,7 @@ microphone, so the people on the other end hear both your voice and the effects.
 ## Features
 
 - ✅ **Desktop app**: its own window (Tauri + the system WebView), about 10 MB on Windows, no browser needed
+- ✅ **Start-up splash**: the window opens on the FerryMic logo (centred, transparent image straight on the window background, follows the system dark / light theme); the dot of the "i" hops, then the UI appears
 - ✅ **Mic + effects mixing**: picks your hardware mic automatically; volume, mute, level meter; switch devices while running, auto-reconnect after a disconnect
 - ✅ **Switchable output line**: choose the virtual cable in Settings without restarting; the bottom bar tells you which mic to pick in other apps
 - ✅ **Monitor**: effects also play on your headphones / speakers so you can hear them (without your own voice, with its own volume)
@@ -40,12 +41,14 @@ Get the file for your platform from [Releases](https://github.com/Time-Vent/Ferr
 | Windows | `FerryMic_x.y.z_x64-setup.exe` | Installer: installs WebView2 if needed, creates shortcuts, uninstall from "Settings → Apps" |
 | Windows | `FerryMic_x.y.z_windows_x64.zip` | Portable: unzip and double-click `FerryMic.exe` |
 | Ubuntu / Debian / Mint | `FerryMic_x.y.z_amd64.deb` | `sudo apt install ./FerryMic_x.y.z_amd64.deb`; dependencies are installed automatically |
-| Other Linux | `FerryMic_x.y.z_amd64.AppImage` | `chmod +x` and run |
+| Fedora / openSUSE / RHEL | `FerryMic_x.y.z_amd64.rpm` | `sudo dnf install ./FerryMic_x.y.z_amd64.rpm` (`sudo zypper in ./…rpm` on openSUSE); dependencies are installed automatically |
+| Other Linux | `FerryMic_x.y.z_amd64.AppImage` | `chmod +x` and run; nothing to install |
 
 - Windows needs a virtual audio cable installed separately (e.g. [VB-Cable](https://vb-audio.com/Cable/)); on Linux the virtual microphone is created automatically.
 - The program isn't code-signed, so on first run Windows SmartScreen may say "Windows protected your PC"; click "More info → Run anyway".
 - Global hotkeys on Linux need an X11 session (on Wayland, trigger sounds from the window or the phone remote).
 - Settings and the default library live in your user data directory (see "Data directory" below), so upgrading or moving the program keeps them.
+- Actual asset names may carry a platform prefix (e.g. `..._windows_x64_setup.exe`, `..._linux_amd64.deb`); check the release page.
 
 ### Releasing a new version (maintainers)
 
@@ -55,6 +58,32 @@ Get the file for your platform from [Releases](https://github.com/Time-Vent/Ferr
    and uploads them to a **draft** release; check it, then click "Publish" on GitHub.
 
 Every push to `main` and every PR runs `.github/workflows/ci.yml`: formatting, clippy and tests on Windows and Linux.
+
+## Changelog
+
+### v0.1.1
+
+- ✨ **Start-up splash**: the window opens on the FerryMic logo, centred and following the system dark / light
+  theme; the dot of the "i" hops twice (~1.5 s) and then the UI takes over. The logo image has a transparent
+  background and sits straight on the window colour, which is the same colour the UI uses — no seam, no white
+  or black flash while switching.
+- 🐛 The "mic to pick in other apps" chip in the bottom bar shows the device name again (it had been reduced to a
+  bare icon, so you couldn't see which mic was selected); the speaker-warning colours are back too.
+- 💄 The volume / speed sliders under "Defaults for new sounds" now have rounded ends.
+- 📦 Windows installer (Inno Setup): installs into the current user's `%LOCALAPPDATA%\Programs\FerryMic`, opens
+  straight on "Select Destination Location" (no welcome page, no language page — the language is picked inside the
+  app), and silently installs WebView2 when it's missing.
+- 🐧 Linux now also ships an **`.rpm`** package (Fedora / openSUSE / RHEL) next to `.deb` and `.AppImage`;
+  `apps/app/tauri.conf.json` and `.github/workflows/release.yml` build all three.
+- 🔧 Version 0.1.1; Windows is still a single exe (no WebView2Loader.dll, no VC runtime needed).
+
+v0.1.1 artifacts (all x86_64):
+`FerryMic_0.1.1_windows_x64_setup.exe`, `FerryMic_0.1.1_windows_x64_portable.zip`,
+`FerryMic_0.1.1_linux_amd64.deb`, `FerryMic_0.1.1_linux_amd64.rpm`, `FerryMic_0.1.1_linux_amd64.AppImage`.
+
+### v0.1.0
+
+First public release: mic + effects mixing, sound library, continuous play, global hotkeys, phone remote, browser version.
 
 ## Building from source
 

@@ -1256,8 +1256,10 @@ code {
 .send-target {
   display: flex;
   align-items: center;
-  flex: none;
-  padding: 3px;
+  gap: 9px;
+  max-width: 260px;
+  min-width: 0;
+  padding: 6px 12px 6px 9px;
   border-radius: 11px;
   border: 1px solid var(--border);
   background: var(--card);
@@ -1287,6 +1289,26 @@ code {
   height: 17px;
 }
 
+.send-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.send-text small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.send-text b {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .send-target.warn {
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
 }
@@ -1294,6 +1316,16 @@ code {
 .send-target.warn .send-icon {
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.send-target.warn small {
+  color: var(--warn);
+}
+
+.send-target.warn b {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /* 音效资源按钮：地球右上角的小音符。Sound sites button: a small note at the globe's top right. */
@@ -1449,7 +1481,9 @@ input[type='range'] {
   flex: 1;
   min-width: 80px;
   height: 4px;
-  border-radius: 2px;
+  /* 两端做成半圆（滑条实际高度由 flex 撑到和滑块一样高），左右两头都是圆角。
+     Fully rounded ends (the track ends up as tall as the thumb); both ends are round. */
+  border-radius: 999px;
   /* 已填充部分用主题色（--fill 由脚本按当前值更新）。Filled part in accent (--fill set by script). */
   background: linear-gradient(90deg, var(--accent) var(--fill, 50%), var(--border-strong) var(--fill, 50%));
   outline: none;

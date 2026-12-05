@@ -1435,6 +1435,8 @@ function renderSendTarget(o: OutputInfo): void {
   const warn = o.output_kind === 'speaker';
   btn.classList.toggle('warn', warn);
   btn.querySelector('.send-icon')!.innerHTML = warn ? icons.warning : icons.send;
+  $('send-label').textContent = warn ? t('正在用扬声器输出') : t('其他软件的麦克风选');
+  $('send-name').textContent = warn ? t('其他软件收不到，点此改为虚拟音频线') : (o.game_mic ?? o.output_device);
   btn.title = warn
     ? t('混音正在输出到「{device}」，只有你自己能听到。点击在设置里改为虚拟音频线（如 CABLE Input）。', { device: o.output_device })
     : t('你的声音 + 音效输出到「{device}」；其他软件的麦克风选「{mic}」。', {
