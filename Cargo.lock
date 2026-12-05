@@ -121,7 +121,7 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "application"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "audio-cpal",
  "audio-engine",
@@ -347,7 +347,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "audio-cpal"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "audio-types",
  "cpal",
@@ -358,7 +358,7 @@ dependencies = [
 
 [[package]]
 name = "audio-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "audio-graph",
  "audio-source",
@@ -373,7 +373,7 @@ dependencies = [
 
 [[package]]
 name = "audio-graph"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "audio-types",
  "dsp",
@@ -381,7 +381,7 @@ dependencies = [
 
 [[package]]
 name = "audio-source"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "audio-types",
  "hound",
@@ -391,7 +391,7 @@ dependencies = [
 
 [[package]]
 name = "audio-types"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "autocfg"
@@ -1241,7 +1241,7 @@ dependencies = [
 
 [[package]]
 name = "dsp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "audio-types",
 ]
@@ -3200,7 +3200,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "platform-api"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "audio-types",
  "thiserror 1.0.69",
@@ -4049,7 +4049,7 @@ dependencies = [
 
 [[package]]
 name = "soundboard"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "audio-source",
  "audio-types",
@@ -4061,7 +4061,7 @@ dependencies = [
 
 [[package]]
 name = "soundbridge-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "env_logger",
  "log",
@@ -4074,7 +4074,7 @@ dependencies = [
 
 [[package]]
 name = "soundbridge-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "application",
@@ -4091,7 +4091,7 @@ dependencies = [
 
 [[package]]
 name = "soundbridge-server"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "audio-cpal",

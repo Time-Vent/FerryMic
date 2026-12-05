@@ -18,3 +18,7 @@ apps/web/node_modules/
 
 # 桌面 App 打包输出 Desktop app package output
 /dist-app/
+
+# 安装包的 WebView2 引导程序（1.8 MB，构建时下载，见 installer\FerryMic.iss）
+# WebView2 bootstrapper for the installer (downloaded at build time, see installer\FerryMic.iss)
+/installer/redist/

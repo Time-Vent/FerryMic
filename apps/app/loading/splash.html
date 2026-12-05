@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<!-- FerryMic 启动画面：直接画在主窗口里。服务还在后面启动，这个窗口先把 logo 亮出来，
+     字母 i 的点跳一下，然后跳到应用界面（外壳 main.rs 负责接上「服务就绪」并把页面换掉）。
+     深浅色跟随系统，底色和界面用的是同一个色值，换页时看不到边界。
+     The FerryMic splash lives inside the main window: while the service starts, the window
+     shows the logo and the dot of the "i" hops; then the shell swaps the page for the app UI.
+     The light/dark choice follows the system and the background is the same colour the UI
+     uses, so the hand-over has no visible seam. -->
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>FerryMic</title>
+    <style>
+      /* 与 apps/web/src/style.css 的 --bg 一致（深色 #0d0e12 / 浅色 #f4f5f8）。
+         Same --bg as apps/web/src/style.css (dark #0d0e12 / light #f4f5f8). */
+      :root {
+        color-scheme: dark;
+        --bg: #0d0e12;
+        --logo: url(splash/logo-dark.png);
+        --dot: #a873fb;
+        --logo-width: 400px;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          color-scheme: light;
+          --bg: #f4f5f8;
+          --logo: url(splash/logo-light.png);
+        }
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        overflow: hidden;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: default;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+
+      /* logo 图本身带透明通道（背景抠掉了），所以直接放在窗口底色上，没有黑框白框。
+         盒子比例就是原图 1152×220，点的位置与直径都按盒子的百分比摆。
+         The image has a transparent background, so it sits straight on the window colour with
+         no box around it. The box keeps the 1152×220 ratio and the dot is placed by
+         percentages of it. */
+      .logo {
+        position: relative;
+        width: var(--logo-width);
+        aspect-ratio: 1152 / 220;
+        background-image: var(--logo);
+        background-size: 100% 100%;
+        background-repeat: no-repeat;
+        opacity: 0;
+        animation: logo-in 0.3s cubic-bezier(0.22, 0.7, 0.3, 1) 0.02s forwards;
+      }
+
+      /* 图上把 i 的点挖掉了，这里画那颗点：中心 88.194% / 13.636%，直径是 logo 宽的 2.7778%
+         （原图 32/1152）。
+         The image has the "i" dot removed; draw it here: centre 88.194% / 13.636%, sized
+         2.7778% of the logo width (32/1152 in the original). */
+      .dot {
+        position: absolute;
+        left: 88.19444%;
+        top: 13.63636%;
+        width: 2.77778%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: var(--dot);
+        transform: translate(-50%, -50%);
+        will-change: transform;
+        animation: dot-hop 1.05s linear 0.24s both;
+      }
+
+      @keyframes logo-in {
+        from {
+          opacity: 0;
+          transform: translateY(5px) scale(0.988);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      /* 两下：先一个大跳，落地挤一下，再小跳一下站稳。
+         Two hops: a big one, a squash on landing, then a small one that settles. */
+      @keyframes dot-hop {
+        0% {
+          transform: translate(-50%, -50%) translateY(0) scale(1, 1);
+          animation-timing-function: cubic-bezier(0.4, 0, 0.7, 1);
+        }
+        9% {
+          transform: translate(-50%, -50%) translateY(2.5px) scale(1.22, 0.8);
+          animation-timing-function: cubic-bezier(0.16, 0.6, 0.36, 1);
+        }
+        32% {
+          transform: translate(-50%, -50%) translateY(-20px) scale(0.9, 1.12);
+          animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.35);
+        }
+        47% {
+          transform: translate(-50%, -50%) translateY(0) scale(1.2, 0.8);
+          animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+        }
+        58% {
+          transform: translate(-50%, -50%) translateY(0) scale(1, 1);
+          animation-timing-function: cubic-bezier(0.35, 0, 0.7, 1);
+        }
+        73% {
+          transform: translate(-50%, -50%) translateY(-10px) scale(0.95, 1.06);
+          animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4);
+        }
+        85% {
+          transform: translate(-50%, -50%) translateY(0) scale(1.1, 0.9);
+          animation-timing-function: ease-out;
+        }
+        93% {
+          transform: translate(-50%, -50%) translateY(-2.5px) scale(1, 1);
+          animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4);
+        }
+        100% {
+          transform: translate(-50%, -50%) translateY(0) scale(1, 1);
+        }
+      }
+
+      /* 退场：先淡出，再由外壳把页面换成界面。Exit: fade out, then the shell swaps in the UI. */
+      .logo.leaving {
+        animation: logo-out 0.16s ease-in forwards;
+      }
+      @keyframes logo-out {
+        to {
+          opacity: 0;
+          transform: scale(1.015);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="logo" role="img" aria-label="FerryMic"><i class="dot"></i></div>
+    <script>
+      (function () {
+        // 动画播完就跳到保留地址，外壳在导航回调里接住它（.invalid 永远不会解析）。
+        // When the animation is over, go to a reserved host; the shell catches it in the
+        // navigation callback (.invalid never resolves).
+        var DONE = 'https://ferrymic-splash-done.invalid/';
+        var logo = document.querySelector('.logo');
+        var dot = document.querySelector('.dot');
+        var leaving = false;
+
+        function leave() {
+          if (leaving) return;
+          leaving = true;
+          logo.classList.add('leaving');
+          setTimeout(function () {
+            location.replace(DONE);
+          }, 150);
+        }
+
+        dot.addEventListener('animationend', function (e) {
+          if (e.animationName === 'dot-hop') leave();
+        });
+        // 脚本出错或动画被禁用时也不把启动画面卡住。Never get stuck here if the
+        // animation never runs (script error, animation disabled, …).
+        setTimeout(leave, 3000);
+      })();
+    </script>
+  </body>
+</html>
